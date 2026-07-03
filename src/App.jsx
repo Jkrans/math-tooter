@@ -38,33 +38,7 @@ function Logo() {
         <rect x="0" y="0" width="380" height="160" rx="20" fill="#3C3489"/>
         <text x="30" y="75" fontFamily="'Fredoka One', cursive" fontSize="52" fontWeight="400" fill="#EEEDFE" letterSpacing="0">Math</text>
         <text x="30" y="132" fontFamily="'Fredoka One', cursive" fontSize="52" fontWeight="400" fill="#FAC775" letterSpacing="0">Tooter</text>
-        <ellipse cx="310" cy="128" rx="46" ry="10" fill="#3d1f00" opacity="0.4"/>
-        <ellipse cx="310" cy="122" rx="44" ry="16" fill="#5C3317"/>
-        <ellipse cx="310" cy="112" rx="36" ry="18" fill="#6B3A1F"/>
-        <ellipse cx="310" cy="96" rx="26" ry="18" fill="#7A4428"/>
-        <ellipse cx="310" cy="80" rx="18" ry="16" fill="#8B5230"/>
-        <path d="M300 70 Q300 54 310 50 Q322 46 324 58 Q326 68 316 70" fill="#9B5E38"/>
-        <ellipse cx="312" cy="50" rx="9" ry="9" fill="#9B5E38"/>
-        <ellipse cx="308" cy="47" rx="3.5" ry="2.5" fill="#B8724A" opacity="0.6"/>
-        <ellipse cx="300" cy="106" rx="10" ry="11" fill="white"/>
-        <ellipse cx="320" cy="106" rx="10" ry="11" fill="white"/>
-        <ellipse cx="301" cy="107" rx="5.5" ry="6.5" fill="#1a0a00"/>
-        <ellipse cx="321" cy="107" rx="5.5" ry="6.5" fill="#1a0a00"/>
-        <circle cx="303" cy="104" r="1.8" fill="white"/>
-        <circle cx="323" cy="104" r="1.8" fill="white"/>
-        <path d="M296 121 Q310 131 324 121" stroke="#3d1f00" strokeWidth="2.5" fill="none" strokeLinecap="round"/>
-        <path d="M301 123 Q310 129 319 123 Q319 128 310 129 Q301 128 301 123Z" fill="white"/>
-        <rect x="288" y="99" width="20" height="14" rx="7" fill="none" stroke="#1a0a00" strokeWidth="2.5"/>
-        <rect x="311" y="99" width="20" height="14" rx="7" fill="none" stroke="#1a0a00" strokeWidth="2.5"/>
-        <line x1="308" y1="106" x2="311" y2="106" stroke="#1a0a00" strokeWidth="2"/>
-        <line x1="288" y1="106" x2="281" y2="106" stroke="#1a0a00" strokeWidth="2" strokeLinecap="round"/>
-        <line x1="331" y1="106" x2="338" y2="106" stroke="#1a0a00" strokeWidth="2" strokeLinecap="round"/>
-        <rect x="290" y="70" width="40" height="8" rx="4" fill="#1a0a00"/>
-        <rect x="282" y="59" width="56" height="13" rx="3" fill="#1a0a00"/>
-        <line x1="338" y1="63" x2="344" y2="77" stroke="#FAC775" strokeWidth="2"/>
-        <line x1="344" y1="77" x2="340" y2="86" stroke="#FAC775" strokeWidth="2"/>
-        <line x1="344" y1="77" x2="344" y2="88" stroke="#FAC775" strokeWidth="2"/>
-        <line x1="344" y1="77" x2="348" y2="86" stroke="#FAC775" strokeWidth="2"/>
+        <image href="/img/MrToot.png" x="160" y="-30" width="240" height="240" preserveAspectRatio="xMidYMid meet"/>
       </svg>
     </div>
   );
