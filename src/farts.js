@@ -17,10 +17,11 @@ import fart8 from './farts/fart8.wav';
 import fart9 from './farts/fart9.mp3';
 import fart10 from './farts/fart10.wav';
 import fart11 from './farts/fart11.mp3';
+import fart12 from './farts/emeryfartsound.mp3';
 
 const FART_SOURCES = [
   fart1, fart2, fart3, fart4, fart5, fart6,
-  fart7, fart8, fart9, fart10, fart11,
+  fart7, fart8, fart9, fart10, fart11, fart12
 ];
 
 // Pre-load all audio objects once so there's no delay on first play
