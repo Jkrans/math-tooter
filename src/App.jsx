@@ -7,17 +7,39 @@ function randInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
-function generateQuestion(selected) {
-  let a, b;
-  if (selected === 'all') {
-    a = randInt(1, 12);
-    b = randInt(1, 12);
-  } else {
-    const n = Number(selected);
-    if (Math.random() > 0.5) { a = n; b = randInt(1, 12); }
-    else { a = randInt(1, 12); b = n; }
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
   }
-  return { a, b, answer: a * b };
+  return a;
+}
+
+// Build a queue of unique questions for the selected tables, capped at `count`
+function buildQueue(tables, count) {
+  const all = tables.includes('all')
+    ? Array.from({ length: 12 }, (_, i) => i + 1)
+    : tables.map(Number);
+
+  // Generate all unique pairs
+  const pairs = [];
+  for (const n of all) {
+    for (let m = 1; m <= 12; m++) {
+      pairs.push({ a: n, b: m, answer: n * m });
+    }
+  }
+
+  const shuffled = shuffle(pairs);
+  // Deduplicate by answer pair (treat 3×4 and 4×3 as same if both tables selected)
+  const seen = new Set();
+  const unique = [];
+  for (const q of shuffled) {
+    const key = `${Math.min(q.a,q.b)}_${Math.max(q.a,q.b)}`;
+    if (!seen.has(key)) { seen.add(key); unique.push(q); }
+  }
+
+  return unique.slice(0, count);
 }
 
 function getGrade(correct, total) {
@@ -27,7 +49,7 @@ function getGrade(correct, total) {
   if (pct >= 0.8)  return { letter: 'B',  msg: 'Great job! 💨',     color: '#534AB7' };
   if (pct >= 0.7)  return { letter: 'C',  msg: 'Not bad! Keep going!', color: '#B87A00' };
   if (pct >= 0.6)  return { letter: 'D',  msg: 'Keep practicing! 💪', color: '#C05000' };
-  return                  { letter: 'F',  msg: 'Let\'s try again! 😅', color: '#A32D2D' };
+  return                  { letter: 'F',  msg: "Let's try again! 😅", color: '#A32D2D' };
 }
 
 // ── Logo ─────────────────────────────────────────────────────────────────────
@@ -38,8 +60,7 @@ function Logo() {
         <rect x="0" y="0" width="380" height="160" rx="20" fill="#3C3489"/>
         <text x="30" y="75" fontFamily="'Fredoka One', cursive" fontSize="52" fontWeight="400" fill="#EEEDFE" letterSpacing="0">Math</text>
         <text x="30" y="132" fontFamily="'Fredoka One', cursive" fontSize="52" fontWeight="400" fill="#FAC775" letterSpacing="0">Tooter</text>
-        <image href="/img/MrToot.png" x="160" y="-30" width="240" height="240" preserveAspectRatio="xMidYMid meet"/>
-      </svg>
+        <image href="/img/MrToot.png" x="175" y="-20" width="220" height="220" preserveAspectRatio="xMidYMid meet"></image>      </svg>
     </div>
   );
 }
@@ -47,9 +68,29 @@ function Logo() {
 // ── Setup Screen ──────────────────────────────────────────────────────────────
 function SetupScreen({ onStart }) {
   const [questionCount, setQuestionCount] = useState(null);
-  const [selectedNum, setSelectedNum]     = useState(null);
+  const [selectedNums, setSelectedNums]   = useState([]); // array of strings
 
-  const canStart = questionCount && selectedNum;
+  const toggleNum = (n) => {
+    if (n === 'all') {
+      setSelectedNums(['all']);
+      return;
+    }
+    setSelectedNums(prev => {
+      const without = prev.filter(x => x !== 'all'); // clear All if individual picked
+      return without.includes(n)
+        ? without.filter(x => x !== n)
+        : [...without, n];
+    });
+  };
+
+  const isActive = (n) => selectedNums.includes(n);
+  const canStart = questionCount && selectedNums.length > 0;
+
+  const selectionLabel = () => {
+    if (selectedNums.includes('all')) return 'All tables';
+    if (selectedNums.length === 0) return null;
+    return selectedNums.map(Number).sort((a,b) => a-b).join(', ') + 's';
+  };
 
   return (
     <div className={styles.setupScreen}>
@@ -69,29 +110,34 @@ function SetupScreen({ onStart }) {
       </div>
 
       <div className={styles.setupSection}>
-        <p className={styles.setupLabel}>Which times table?</p>
+        <p className={styles.setupLabel}>Which times tables? <span className={styles.multiHint}>(pick one or more)</span></p>
         <div className={styles.numGrid}>
           {Array.from({ length: 12 }, (_, i) => i + 1).map(n => (
             <button
               key={n}
-              className={`${styles.numBtn} ${selectedNum === String(n) ? styles.numBtnActive : ''}`}
-              onClick={() => setSelectedNum(String(n))}
+              className={`${styles.numBtn} ${isActive(String(n)) ? styles.numBtnActive : ''}`}
+              onClick={() => toggleNum(String(n))}
+              aria-pressed={isActive(String(n))}
             >
               {n}
             </button>
           ))}
           <button
-            className={`${styles.numBtn} ${styles.numBtnAll} ${selectedNum === 'all' ? styles.numBtnActive : ''}`}
-            onClick={() => setSelectedNum('all')}
+            className={`${styles.numBtn} ${styles.numBtnAll} ${isActive('all') ? styles.numBtnActive : ''}`}
+            onClick={() => toggleNum('all')}
+            aria-pressed={isActive('all')}
           >
             All
           </button>
         </div>
+        {selectionLabel() && (
+          <p className={styles.selectionSummary}>Selected: <strong>{selectionLabel()}</strong></p>
+        )}
       </div>
 
       <button
         className={`${styles.actionBtn} ${styles.checkBtn} ${!canStart ? styles.checkBtnDisabled : ''}`}
-        onClick={() => canStart && onStart(questionCount, selectedNum)}
+        onClick={() => canStart && onStart(questionCount, selectedNums)}
         disabled={!canStart}
       >
         Let's go! 💨
@@ -101,22 +147,42 @@ function SetupScreen({ onStart }) {
 }
 
 // ── Progress Bar ──────────────────────────────────────────────────────────────
-function ProgressBar({ current, total }) {
-  const pct = Math.round((current / total) * 100);
+// Shows main progress in purple, retry segment in orange
+function ProgressBar({ answered, total, retryTotal, retryAnswered, isRetry }) {
+  const mainPct  = Math.min(100, Math.round((Math.min(answered, total) / total) * 100));
+  const retryPct = retryTotal > 0
+    ? Math.round((retryAnswered / retryTotal) * 100)
+    : 0;
+
   return (
     <div className={styles.progressWrap}>
-      <div className={styles.progressTrack}>
-        <div className={styles.progressFill} style={{ width: `${pct}%` }} />
+      <div className={styles.progressBars}>
+        {/* Main bar */}
+        <div className={styles.progressTrack}>
+          <div className={styles.progressFill} style={{ width: `${mainPct}%` }} />
+        </div>
+        {/* Retry bar — only shown when there are missed questions */}
+        {retryTotal > 0 && (
+          <div className={`${styles.progressTrack} ${styles.progressTrackRetry}`}>
+            <div className={styles.progressFillRetry} style={{ width: `${retryPct}%` }} />
+          </div>
+        )}
       </div>
-      <span className={styles.progressLabel}>{current} / {total}</span>
+      <span className={styles.progressLabel}>
+        {isRetry
+          ? <span className={styles.retryLabel}>Retry {retryAnswered}/{retryTotal} 🔁</span>
+          : <>{Math.min(answered, total)}/{total}{retryTotal > 0 ? <span className={styles.retryBadge}> +{retryTotal - retryAnswered} retry</span> : null}</>
+        }
+      </span>
     </div>
   );
 }
 
 // ── Question Card ─────────────────────────────────────────────────────────────
-function QuestionCard({ question, inputVal, status }) {
+function QuestionCard({ question, inputVal, status, isRetry }) {
   return (
-    <div className={styles.questionCard}>
+    <div className={`${styles.questionCard} ${isRetry ? styles.questionCardRetry : ''}`}>
+      {isRetry && <div className={styles.retryTag}>Try again 🔁</div>}
       <div className={styles.questionText}>
         {question.a} × {question.b} =
       </div>
@@ -159,7 +225,7 @@ function Keypad({ onKey, disabled }) {
 }
 
 // ── Results Screen ────────────────────────────────────────────────────────────
-function ResultsScreen({ correct, total, onTryAgain }) {
+function ResultsScreen({ correct, total, retryCorrect, retryTotal, onTryAgain }) {
   const grade = getGrade(correct, total);
   const pct   = Math.round((correct / total) * 100);
 
@@ -171,6 +237,12 @@ function ResultsScreen({ correct, total, onTryAgain }) {
       <div className={styles.resultsScore}>
         {correct} out of {total} correct ({pct}%)
       </div>
+      {retryTotal > 0 && (
+        <div className={styles.resultsBreakdown}>
+          <span>First try: {correct}/{total}</span>
+          <span>Retries: {retryCorrect}/{retryTotal}</span>
+        </div>
+      )}
       <button className={`${styles.actionBtn} ${styles.checkBtn}`} onClick={onTryAgain}>
         Try again 💨
       </button>
@@ -193,22 +265,33 @@ function FloatingEmojis({ clouds }) {
 
 // ── Main App ──────────────────────────────────────────────────────────────────
 const CORRECT_EMOJIS = ['💨','🤣','💨','🌬️','😄','🎉','💨','👏','💩'];
-const WRONG_EMOJIS   = ['💀','❌','😬','🙈','😅','🤔'];
+const WRONG_EMOJIS   = ['💀','❌','😬','🙈','💩','😅','🤔'];
 
-// screen: 'setup' | 'game' | 'results'
 export default function App() {
-  const [screen, setScreen]       = useState('setup');
-  const [totalQ, setTotalQ]       = useState(10);
-  const [selected, setSelected]   = useState(null);
-  const [question, setQuestion]   = useState(null);
-  const [inputVal, setInputVal]   = useState('');
-  const [status, setStatus]       = useState(null);
-  const [feedback, setFeedback]   = useState('');
-  const [answered, setAnswered]   = useState(false);
-  const [correct, setCorrect]     = useState(0);
-  const [qNum, setQNum]           = useState(0); // questions answered so far
-  const [streak, setStreak]       = useState(0);
-  const [clouds, setClouds]       = useState([]);
+  const [screen, setScreen]           = useState('setup');
+
+  // Question queues
+  const queueRef      = useRef([]);  // main queue
+  const retryQueueRef = useRef([]);  // missed questions
+  const retryModeRef  = useRef(false);
+
+  const [question, setQuestion]       = useState(null);
+  const [inputVal, setInputVal]       = useState('');
+  const [status, setStatus]           = useState(null);
+  const [feedback, setFeedback]       = useState('');
+  const [answered, setAnswered]       = useState(false);
+  const [isRetry, setIsRetry]         = useState(false);
+
+  // Counters
+  const [totalQ, setTotalQ]           = useState(10);
+  const [mainAnswered, setMainAnswered] = useState(0);
+  const [correct, setCorrect]         = useState(0);
+  const [retryQueue, setRetryQueue]   = useState([]); // for display
+  const [retryAnswered, setRetryAnswered] = useState(0);
+  const [retryCorrect, setRetryCorrect]   = useState(0);
+
+  const [streak, setStreak]           = useState(0);
+  const [clouds, setClouds]           = useState([]);
   const cloudId   = useRef(0);
   const streakRef = useRef(0);
 
@@ -228,73 +311,102 @@ export default function App() {
     setTimeout(() => setClouds(prev => prev.filter(c => c.id !== id)), 1400);
   }, []);
 
-  const handleStart = (count, num) => {
+  const loadNextQuestion = useCallback(() => {
+    if (!retryModeRef.current) {
+      // Still in main queue
+      if (queueRef.current.length > 0) {
+        setQuestion(queueRef.current.shift());
+        setIsRetry(false);
+        return;
+      }
+      // Main queue exhausted — move to retry if any
+      if (retryQueueRef.current.length > 0) {
+        retryModeRef.current = true;
+        setQuestion(retryQueueRef.current.shift());
+        setIsRetry(true);
+        return;
+      }
+    } else {
+      // In retry mode
+      if (retryQueueRef.current.length > 0) {
+        setQuestion(retryQueueRef.current.shift());
+        setIsRetry(true);
+        return;
+      }
+    }
+    // All done
+    setScreen('results');
+  }, []);
+
+  const handleStart = (count, tables) => {
+    const queue = buildQueue(tables, count);
+    queueRef.current      = queue.slice(1); // first question loaded immediately
+    retryQueueRef.current = [];
+    retryModeRef.current  = false;
+
     setTotalQ(count);
-    setSelected(num);
+    setMainAnswered(0);
     setCorrect(0);
-    setQNum(0);
+    setRetryQueue([]);
+    setRetryAnswered(0);
+    setRetryCorrect(0);
     streakRef.current = 0;
     setStreak(0);
-    setQuestion(generateQuestion(num));
+
+    setQuestion(queue[0]);
     setInputVal('');
     setStatus(null);
     setFeedback('');
     setAnswered(false);
+    setIsRetry(false);
     setScreen('game');
   };
 
   const handleCheck = useCallback(() => {
-  if (answered || !inputVal || !question) return;
-  setAnswered(true);
-  const guess     = parseInt(inputVal, 10);
-  const isCorrect = guess === question.answer;
-  const nextQNum  = qNum + 1;
+    if (answered || !inputVal || !question) return;
+    setAnswered(true);
+    const guess     = parseInt(inputVal, 10);
+    const isCorrect = guess === question.answer;
 
-  if (isCorrect) {
-    const newStreak = streakRef.current + 1;
-    streakRef.current = newStreak;
-    setStreak(newStreak);
-    setStatus('correct');
-    setCorrect(prev => prev + 1);
-    setFeedback(newStreak >= 3 ? `${newStreak} in a row! 🔥` : newStreak > 1 ? `Nice! ${newStreak} in a row! 💨` : 'Correct! 💨');
-    playFart();
-    spawnCloud(true);
-  } else {
-    streakRef.current = 0;
-    setStreak(0);
-    setStatus('wrong');
-    setFeedback(`Nope — ${question.a} × ${question.b} = ${question.answer}`);
-    spawnCloud(false);
-  }
-
-  setQNum(nextQNum);
-
-  // Auto-advance after delay
-  setTimeout(() => {
-    if (nextQNum >= totalQ) {
-      setScreen('results');
+    if (isCorrect) {
+      const newStreak = streakRef.current + 1;
+      streakRef.current = newStreak;
+      setStreak(newStreak);
+      setStatus('correct');
+      setFeedback(newStreak >= 3 ? `${newStreak} in a row! 🔥` : newStreak > 1 ? `Nice! ${newStreak} in a row! 💨` : 'Correct! 💨');
+      playFart();
+      spawnCloud(true);
+      if (isRetry) {
+        setRetryCorrect(prev => prev + 1);
+      } else {
+        setCorrect(prev => prev + 1);
+      }
     } else {
-      setQuestion(generateQuestion(selected));
+      streakRef.current = 0;
+      setStreak(0);
+      setStatus('wrong');
+      setFeedback(`Nope — ${question.a} × ${question.b} = ${question.answer}`);
+      spawnCloud(false);
+      // Add to retry queue
+      retryQueueRef.current.push(question);
+      setRetryQueue(prev => [...prev, question]);
+    }
+
+    if (isRetry) {
+      setRetryAnswered(prev => prev + 1);
+    } else {
+      setMainAnswered(prev => prev + 1);
+    }
+
+    setTimeout(() => {
       setInputVal('');
       setStatus(null);
       setFeedback('');
       setAnswered(false);
-    }
-  }, 1500);
+      loadNextQuestion();
+    }, 1500);
 
-}, [answered, inputVal, question, qNum, spawnCloud, totalQ, selected]);
-
-  const handleNext = useCallback(() => {
-    if (qNum >= totalQ) {
-      setScreen('results');
-      return;
-    }
-    setQuestion(generateQuestion(selected));
-    setInputVal('');
-    setStatus(null);
-    setFeedback('');
-    setAnswered(false);
-  }, [qNum, totalQ, selected]);
+  }, [answered, inputVal, question, isRetry, spawnCloud, loadNextQuestion]);
 
   const handleKey = useCallback((k) => {
     if (k === '⌫') { setInputVal(v => v.slice(0, -1)); return; }
@@ -307,14 +419,11 @@ export default function App() {
       if (screen !== 'game') return;
       if (e.key >= '0' && e.key <= '9') handleKey(e.key);
       else if (e.key === 'Backspace') handleKey('⌫');
-      else if (e.key === 'Enter') {
-        if (answered) handleNext();
-        else handleCheck();
-      }
+      else if (e.key === 'Enter' && !answered) handleCheck();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [handleKey, handleCheck, handleNext, answered, screen]);
+  }, [handleKey, handleCheck, answered, screen]);
 
   return (
     <div className={styles.app}>
@@ -328,16 +437,21 @@ export default function App() {
 
         {screen === 'game' && question && (
           <>
-            <ProgressBar current={qNum} total={totalQ} />
-            <QuestionCard question={question} inputVal={inputVal} status={status} />
+            <ProgressBar
+              answered={mainAnswered}
+              total={totalQ}
+              retryTotal={retryQueue.length}
+              retryAnswered={retryAnswered}
+              isRetry={isRetry}
+            />
+            <QuestionCard question={question} inputVal={inputVal} status={status} isRetry={isRetry} />
             <Feedback status={status} message={feedback} />
             <Keypad onKey={handleKey} disabled={answered} />
-
             <button
               className={`${styles.actionBtn} ${styles.checkBtn} ${!inputVal ? styles.checkBtnDisabled : ''}`}
               onClick={handleCheck}
               disabled={!inputVal}
->
+            >
               Check answer
             </button>
           </>
@@ -347,6 +461,8 @@ export default function App() {
           <ResultsScreen
             correct={correct}
             total={totalQ}
+            retryCorrect={retryCorrect}
+            retryTotal={retryQueue.length}
             onTryAgain={() => setScreen('setup')}
           />
         )}
