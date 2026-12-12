@@ -24,27 +24,61 @@ const FART_SOURCES = [
   fart7, fart8, fart9, fart10, fart11, fart12
 ];
 
-// Pre-load all audio objects once so there's no delay on first play
-const FART_AUDIO = FART_SOURCES.map(src => {
-  const audio = new Audio(src);
-  audio.preload = 'auto';
-  return audio;
-});
+// ── Playback ────────────────────────────────────────────────────────────────
+// Uses the Web Audio API: sounds are fetched and decoded once, then play
+// instantly. It also works with the offline copy the service worker keeps
+// (Safari won't play <audio> elements served from that cache).
+
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+const ctx = AudioCtx ? new AudioCtx() : null;
+
+// Let sounds play even when an iPhone/iPad's silent switch is on (Safari 16.4+),
+// matching how the old <audio> playback behaved.
+try {
+  if (navigator.audioSession) navigator.audioSession.type = 'playback';
+} catch { /* not supported */ }
+
+// Decoded sounds, filled in as they finish loading (null = not ready yet)
+const buffers = FART_SOURCES.map(() => null);
+
+if (ctx) {
+  FART_SOURCES.forEach((src, i) => {
+    fetch(src)
+      .then(res => res.arrayBuffer())
+      // Callback form: older Safari doesn't return a promise here
+      .then(data => new Promise((resolve, reject) => ctx.decodeAudioData(data, resolve, reject)))
+      .then(buf => { buffers[i] = buf; })
+      .catch(e => console.warn('Could not load fart sound', src, e));
+  });
+}
 
 let lastIndex = -1;
 
 export function playFart() {
   try {
+    // Fallback for browsers without Web Audio
+    if (!ctx) {
+      new Audio(FART_SOURCES[Math.floor(Math.random() * FART_SOURCES.length)]).play().catch(() => {});
+      return;
+    }
+
+    // Browsers start audio "suspended" until a tap; this call runs inside one
+    if (ctx.state !== 'running') ctx.resume();
+
+    const ready = buffers.map((b, i) => (b ? i : -1)).filter(i => i >= 0);
+    if (ready.length === 0) return;
+
     // Pick a random sound that isn't the same as last time
     let idx;
     do {
-      idx = Math.floor(Math.random() * FART_AUDIO.length);
-    } while (idx === lastIndex && FART_AUDIO.length > 1);
+      idx = ready[Math.floor(Math.random() * ready.length)];
+    } while (idx === lastIndex && ready.length > 1);
     lastIndex = idx;
 
-    const audio = FART_AUDIO[idx];
-    audio.currentTime = 0; // rewind in case it was played recently
-    audio.play().catch(e => console.warn('Fart blocked:', e));
+    const source = ctx.createBufferSource();
+    source.buffer = buffers[idx];
+    source.connect(ctx.destination);
+    source.start();
   } catch (e) {
     console.warn('Fart error:', e);
   }
