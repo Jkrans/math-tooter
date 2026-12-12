@@ -48,22 +48,25 @@ math-tooter/
 ├── netlify.toml        # Netlify build + redirect config
 ├── vite.config.js      # Vite config
 ├── public/
-│   └── favicon.svg
+│   ├── favicon.svg
+│   └── img/MrToot.webp # Logo mascot
 └── src/
     ├── main.jsx        # React root
     ├── index.css       # Global reset
     ├── App.jsx         # Main app + all components
     ├── App.module.css  # Mobile-first CSS modules
-    └── farts.js        # 6-variation fart sound synthesizer
+    ├── farts.js        # Plays a random fart sound
+    └── farts/          # The sound files (MP3)
 ```
 
 ## Fart sounds
 
-All sounds are synthesized via the Web Audio API — no audio files needed.
-Six distinct variations are randomized on each correct answer:
-- Classic wet toot
-- Short squeaker
-- Long rumbler
-- Sputtering machine gun
-- Airy whoopee cushion
-- Surprised squeal
+Each correct answer plays a random sound from `src/farts/` (never the same one
+twice in a row). To add one, drop an MP3 in that folder and add an `import` for
+it in `src/farts.js`.
+
+Keep files small: mono, ~96 kbps MP3 is plenty. To convert a WAV:
+
+```bash
+ffmpeg -i mysound.wav -ac 1 -b:a 96k mysound.mp3
+```

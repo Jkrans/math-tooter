@@ -1,21 +1,21 @@
 // Math Tooter — Fart Sound Player
 // Loads real audio files from src/farts/
-// Supports .mp3, .wav, and .flac
+// Sounds are stored as small mono MP3s.
 
 // ── List your actual filenames here ─────────────────────────────────────────
 // Vite imports assets from src/ at build time, so we import each file directly.
 // Rename your files to match, or update these imports to match your filenames.
 
-import fart1 from './farts/fart1.wav';
-import fart2 from './farts/fart2.flac';
-import fart3 from './farts/fart3.wav';
-import fart4 from './farts/fart4.wav';
-import fart5 from './farts/fart5.wav';
-import fart6 from './farts/fart6.wav';
+import fart1 from './farts/fart1.mp3';
+import fart2 from './farts/fart2.mp3';
+import fart3 from './farts/fart3.mp3';
+import fart4 from './farts/fart4.mp3';
+import fart5 from './farts/fart5.mp3';
+import fart6 from './farts/fart6.mp3';
 import fart7 from './farts/fart7.mp3';
-import fart8 from './farts/fart8.wav';
+import fart8 from './farts/fart8.mp3';
 import fart9 from './farts/fart9.mp3';
-import fart10 from './farts/fart10.wav';
+import fart10 from './farts/fart10.mp3';
 import fart11 from './farts/fart11.mp3';
 import fart12 from './farts/emeryfartsound.mp3';
 
@@ -49,6 +49,3 @@ export function playFart() {
     console.warn('Fart error:', e);
   }
 }
-
-// No-op kept for API compatibility with App.jsx
-export function unlockAudio() {}

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { playFart, unlockAudio } from './farts.js';
+import { playFart } from './farts.js';
 import styles from './App.module.css';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -39,8 +39,41 @@ function buildQueue(tables, count) {
     if (!seen.has(key)) { seen.add(key); unique.push(q); }
   }
 
-  return unique.slice(0, count);
+  const queue = unique.slice(0, count);
+
+  // Not enough unique facts (e.g. one table but 20 questions)? Top up with
+  // reshuffled repeats, never the same question twice in a row.
+  while (queue.length < count) {
+    for (const q of shuffle(unique)) {
+      if (queue.length >= count) break;
+      const last = queue[queue.length - 1];
+      if (last.a === q.a && last.b === q.b) continue;
+      queue.push(q);
+    }
+  }
+
+  return queue;
 }
+
+// ── Saved settings ───────────────────────────────────────────────────────────
+const SETTINGS_KEY = 'mathTooter.setup';
+
+function loadSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY));
+    if (saved && Array.isArray(saved.tables)) return saved;
+  } catch { /* storage unavailable or bad data */ }
+  return { count: null, tables: [] };
+}
+
+function saveSettings(count, tables) {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ count, tables }));
+  } catch { /* storage unavailable (e.g. private mode) — not critical */ }
+}
+
+const CORRECT_DELAY_MS = 1500;
+const WRONG_DELAY_MS   = 2800; // longer, so there's time to read the right answer
 
 function getGrade(correct, total) {
   const pct = correct / total;
@@ -60,15 +93,15 @@ function Logo() {
         <rect x="0" y="0" width="380" height="160" rx="20" fill="#3C3489"/>
         <text x="30" y="75" fontFamily="'Fredoka One', cursive" fontSize="52" fontWeight="400" fill="#EEEDFE" letterSpacing="0">Math</text>
         <text x="30" y="132" fontFamily="'Fredoka One', cursive" fontSize="52" fontWeight="400" fill="#FAC775" letterSpacing="0">Tooter</text>
-        <image href="/img/MrToot.png" x="175" y="-20" width="220" height="220" preserveAspectRatio="xMidYMid meet"></image>      </svg>
+        <image href="/img/MrToot.webp" x="175" y="-20" width="220" height="220" preserveAspectRatio="xMidYMid meet"></image>      </svg>
     </div>
   );
 }
 
 // ── Setup Screen ──────────────────────────────────────────────────────────────
 function SetupScreen({ onStart }) {
-  const [questionCount, setQuestionCount] = useState(null);
-  const [selectedNums, setSelectedNums]   = useState([]); // array of strings
+  const [questionCount, setQuestionCount] = useState(() => loadSettings().count);
+  const [selectedNums, setSelectedNums]   = useState(() => loadSettings().tables); // array of strings
 
   const toggleNum = (n) => {
     if (n === 'all') {
@@ -148,7 +181,7 @@ function SetupScreen({ onStart }) {
 
 // ── Progress Bar ──────────────────────────────────────────────────────────────
 // Shows main progress in purple, retry segment in orange
-function ProgressBar({ answered, total, retryTotal, retryAnswered, isRetry }) {
+function ProgressBar({ answered, total, retryTotal, retryAnswered, isRetry, onQuit }) {
   const mainPct  = Math.min(100, Math.round((Math.min(answered, total) / total) * 100));
   const retryPct = retryTotal > 0
     ? Math.round((retryAnswered / retryTotal) * 100)
@@ -156,6 +189,9 @@ function ProgressBar({ answered, total, retryTotal, retryAnswered, isRetry }) {
 
   return (
     <div className={styles.progressWrap}>
+      <button className={styles.quitBtn} onClick={onQuit} aria-label="Quit this round">
+        ✕
+      </button>
       <div className={styles.progressBars}>
         {/* Main bar */}
         <div className={styles.progressTrack}>
@@ -225,7 +261,7 @@ function Keypad({ onKey, disabled }) {
 }
 
 // ── Results Screen ────────────────────────────────────────────────────────────
-function ResultsScreen({ correct, total, retryCorrect, retryTotal, onTryAgain }) {
+function ResultsScreen({ correct, total, retryCorrect, retryTotal, onPlayAgain, onChangeSetup }) {
   const grade = getGrade(correct, total);
   const pct   = Math.round((correct / total) * 100);
 
@@ -243,8 +279,11 @@ function ResultsScreen({ correct, total, retryCorrect, retryTotal, onTryAgain })
           <span>Retries: {retryCorrect}/{retryTotal}</span>
         </div>
       )}
-      <button className={`${styles.actionBtn} ${styles.checkBtn}`} onClick={onTryAgain}>
-        Try again 💨
+      <button className={`${styles.actionBtn} ${styles.checkBtn}`} onClick={onPlayAgain}>
+        Play again 💨
+      </button>
+      <button className={`${styles.actionBtn} ${styles.secondaryBtn}`} onClick={onChangeSetup}>
+        Change tables
       </button>
     </div>
   );
@@ -294,12 +333,11 @@ export default function App() {
   const [clouds, setClouds]           = useState([]);
   const cloudId   = useRef(0);
   const streakRef = useRef(0);
+  const nextTimerRef = useRef(null); // pending "go to next question" timeout
+  const lastSetupRef = useRef(null); // { count, tables } for "Play again"
 
-  useEffect(() => {
-    const unlock = () => { unlockAudio(); document.removeEventListener('touchstart', unlock); };
-    document.addEventListener('touchstart', unlock, { passive: true });
-    return () => document.removeEventListener('touchstart', unlock);
-  }, []);
+  // Don't fire a pending timeout after the app unmounts
+  useEffect(() => () => clearTimeout(nextTimerRef.current), []);
 
   const spawnCloud = useCallback((isCorrect) => {
     const pool = isCorrect ? CORRECT_EMOJIS : WRONG_EMOJIS;
@@ -339,12 +377,16 @@ export default function App() {
   }, []);
 
   const handleStart = (count, tables) => {
+    clearTimeout(nextTimerRef.current);
+    saveSettings(count, tables);
+    lastSetupRef.current = { count, tables };
+
     const queue = buildQueue(tables, count);
     queueRef.current      = queue.slice(1); // first question loaded immediately
     retryQueueRef.current = [];
     retryModeRef.current  = false;
 
-    setTotalQ(count);
+    setTotalQ(queue.length);
     setMainAnswered(0);
     setCorrect(0);
     setRetryQueue([]);
@@ -398,21 +440,33 @@ export default function App() {
       setMainAnswered(prev => prev + 1);
     }
 
-    setTimeout(() => {
+    nextTimerRef.current = setTimeout(() => {
       setInputVal('');
       setStatus(null);
       setFeedback('');
       setAnswered(false);
       loadNextQuestion();
-    }, 1500);
+    }, isCorrect ? CORRECT_DELAY_MS : WRONG_DELAY_MS);
 
   }, [answered, inputVal, question, isRetry, spawnCloud, loadNextQuestion]);
 
   const handleKey = useCallback((k) => {
-    if (k === '⌫') { setInputVal(v => v.slice(0, -1)); return; }
+    if (k === '⌫') { if (!answered) setInputVal(v => v.slice(0, -1)); return; }
     if (k === '✓') { handleCheck(); return; }
     if (!answered) setInputVal(v => v.length >= 3 ? v : v + k);
   }, [answered, handleCheck]);
+
+  const handleQuit = () => {
+    if (!window.confirm('Quit this round?')) return;
+    clearTimeout(nextTimerRef.current);
+    setAnswered(false);
+    setScreen('setup');
+  };
+
+  const handlePlayAgain = () => {
+    const { count, tables } = lastSetupRef.current;
+    handleStart(count, tables);
+  };
 
   useEffect(() => {
     const onKey = (e) => {
@@ -443,6 +497,7 @@ export default function App() {
               retryTotal={retryQueue.length}
               retryAnswered={retryAnswered}
               isRetry={isRetry}
+              onQuit={handleQuit}
             />
             <QuestionCard question={question} inputVal={inputVal} status={status} isRetry={isRetry} />
             <Feedback status={status} message={feedback} />
@@ -463,7 +518,8 @@ export default function App() {
             total={totalQ}
             retryCorrect={retryCorrect}
             retryTotal={retryQueue.length}
-            onTryAgain={() => setScreen('setup')}
+            onPlayAgain={handlePlayAgain}
+            onChangeSetup={() => setScreen('setup')}
           />
         )}
       </main>
