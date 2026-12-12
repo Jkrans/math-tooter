@@ -303,8 +303,6 @@
 .checkBtnDisabled { background: #ddd; color: #aaa; cursor: default; }
 .checkBtnDisabled:active { transform: none; }
 
-.nextBtn { border: 1.5px solid #d8d4f5; background: #fff; color: #534AB7; }
-.nextBtn:hover { background: #f0eeff; }
 
 /* ── Results screen ───────────────────────────────────────────────────────── */
 .resultsScreen {
@@ -384,3 +382,23 @@
   .main   { padding: 1.75rem 1.25rem 2.5rem; }
   .keypad { gap: 10px; }
 }
+/* ── Quit + secondary buttons ────────────────────────────────────────────── */
+.quitBtn {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1.5px solid #e0dcff;
+  background: #fff;
+  color: #888;
+  font-size: 16px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.quitBtn:active { transform: scale(0.92); background: #f0eeff; }
+
+.secondaryBtn { border: 1.5px solid #d8d4f5; background: #fff; color: #534AB7; }
+.secondaryBtn:hover { background: #f0eeff; }
